@@ -45,13 +45,16 @@ try {
       ),
     );
   }
-  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.setViewportSize({ width: 1366, height: 1180 });
   console.log(await $(".score").textContent());
   await audit();
-  assert.equal(await $(".score").textContent(), "2 of 3 fit");
-  await click("Move text below");
-  assert.equal(await $(".score").textContent(), "3 of 3 fit");
-  await snap("fixed");
+  assert.equal(await $(".score").textContent(), "2 of 3 ready");
+  await $(".mobile .action").click();
+  await snap("choices");
+  console.log(await $("select").innerText());
+  await $("select").selectOption({ label: "Move text below image" });
+  await click("Apply to Mobile");
+  assert.equal(await $(".score").textContent(), "3 of 3 ready");
   await click("Export CSS");
   await audit();
   await snap("code");
@@ -100,15 +103,16 @@ try {
   assert(
     await button("Export CSS").evaluate((e) => e === document.activeElement),
   );
-  await click("Restore crop");
+  await click("Undo fix");
   await click("Guides");
   await snap("guides");
   await click("Expand Mobile");
   await snap("detail");
   await audit();
-  await $("dialog .action").click();
-  await click("Close");
-  assert.equal(await $(".score").innerText(), "3 of 3 fit");
+  await click("Apply to Mobile");
+  await click("Guides");
+  await snap("fixed");
+  assert.equal(await $(".score").innerText(), "3 of 3 ready");
   await click("Reset to example");
   await $(".subject").focus();
   await page.keyboard.press("ArrowLeft");
@@ -121,6 +125,7 @@ try {
   await $("summary").click();
   const a = await $(".source").boundingBox();
   async function drag(x, y, u, v) {
+    const a = await $(".source").boundingBox();
     await page.mouse.move(a.x + x * a.width, a.y + y * a.height);
     await page.mouse.down();
     await page.mouse.move(a.x + u * a.width, a.y + v * a.height, { steps: 8 });
@@ -129,6 +134,7 @@ try {
   await drag(0.05, 0.1, 0.95, 0.95);
   assert.equal(await $(".bad").count(), 3);
   await $(".mobile .action").click();
+  await click("Apply to Mobile");
   assert.equal(
     await $(".mobile img").evaluate((e) => getComputedStyle(e).objectFit),
     "contain",
@@ -141,7 +147,7 @@ try {
   await $("input[type=text]").fill("Earth and clay ".repeat(7));
   assert.match(await $(".desktop .feedback").innerText(), /too tall/i);
   await $("input[type=text]").fill("");
-  assert.equal(await $(".score").innerText(), "3 of 3 fit");
+  assert.equal(await $(".score").innerText(), "3 of 3 ready");
   await click("Reset to example");
   await $("input[type=file]").setInputFiles({
     name: "broken.png",
@@ -163,6 +169,74 @@ try {
   const old = (await $(".subject").boundingBox()).width;
   await page.keyboard.press("Alt+ArrowRight");
   assert((await $(".subject").boundingBox()).width > old);
+  async function fixture(kind) {
+    const data = await page.evaluate((kind) => {
+      const c = document.createElement("canvas");
+      c.width = c.height = 800;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = kind === "light" ? "#fafafa" : "#102843";
+      ctx.fillRect(0, 0, 800, 800);
+      if (kind === "mixed" || kind === "band") {
+        ctx.fillStyle = "#fffbe5";
+        for (let x = 0; x < 800; x += 20)
+          ctx.fillRect(x, kind === "band" ? 270 : 0, 10, 800);
+      }
+      ctx.fillStyle = "#ffde55";
+      ctx.beginPath();
+      ctx.arc(570, 400, 130, 0, Math.PI * 2);
+      ctx.fill();
+      return c.toDataURL().split(",")[1];
+    }, kind);
+    await $("input[type=file]").setInputFiles({
+      name: kind + ".png",
+      mimeType: "image/png",
+      buffer: Buffer.from(data, "base64"),
+    });
+    await page.getByText(kind + ".png", { exact: true }).waitFor();
+    await $("summary").click();
+    await $(".coords input").first().fill("52");
+    await page.keyboard.press("Enter");
+    await $("summary").click();
+  }
+  await fixture("dark");
+  assert.equal(await $(".square .feedback").innerText(), "Low contrast");
+  await $(".square .action").click();
+  assert.equal(await $("select option:checked").innerText(), "White text");
+  await audit();
+  await click("Show original");
+  assert(await button("Apply to Square").isDisabled());
+  await click("Show suggestion");
+  await click("Apply to Square");
+  assert.equal(await $(".square .bad").count(), 0);
+  assert.equal(await $(".desktop .bad").count(), 1);
+  await click("Undo fix");
+  assert.equal(await $(".square .bad").count(), 1);
+  await click("Yellow text");
+  assert.equal(await $(".square .bad").count(), 0);
+  await fixture("light");
+  assert.equal(await $(".square .bad").count(), 1);
+  await click("Dark text");
+  assert.equal(await $(".square .bad").count(), 0);
+  await fixture("band");
+  await $(".square .action").click();
+  assert.match(await $("select option:checked").innerText(), /top left.*white/);
+  await click("Apply to Square");
+  assert.equal(await $(".square .bad").count(), 0);
+  await fixture("mixed");
+  await $(".square .action").click();
+  assert.match(await $("select option:checked").innerText(), /gradient/);
+  await click("Apply to Square");
+  await click("Export CSS");
+  assert.match(await $("textarea").inputValue(), /linear-gradient/);
+  await click("Close");
+  await click("Bold");
+  await click("Top left");
+  await $("input[type=color]").fill("#ffddee");
+  await click("Export CSS");
+  assert.match(await $("textarea").inputValue(), /700 .*cqw/);
+  assert.match(await $("textarea").inputValue(), /#ffddee/);
+  await click("Close");
+  console.log("Dark, light, banded and mixed image checks passed");
   await click("Right");
   await click("White text");
   await click("Reset to example");
@@ -180,8 +254,9 @@ try {
     viewport: { width: 390, height: 844 },
   });
   await touch.goto(page.url());
-  await touch.getByRole("button", { name: "Move text below" }).tap();
-  assert.equal(await touch.locator(".score").textContent(), "3 of 3 fit");
+  await touch.locator(".mobile .action").tap();
+  await touch.getByRole("button", { name: "Apply to Mobile" }).tap();
+  assert.equal(await touch.locator(".score").textContent(), "3 of 3 ready");
   await touch.close();
   assert.deepEqual(errors, []);
   console.log("Browser checks passed");

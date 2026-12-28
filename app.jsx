@@ -444,7 +444,7 @@ function Review({ r, image, apply }) {
       {choice && <style>{css(view)}</style>}
       {r.issue && (
         <p className="bad">
-          {r.issue}
+          Original · {r.issue}
           {r.contrast !== null ? " · " + r.contrast.toFixed(1) + ":1" : ""}
         </p>
       )}
@@ -462,7 +462,7 @@ function Review({ r, image, apply }) {
         </label>
       )}
       <div
-        className="large"
+        className={r.id === "desktop" ? "large wide" : "large"}
         style={r.id === "desktop" ? { width: "100%" } : {}}
       >
         <Hero r={{ ...view, guides: false }} image={image} />

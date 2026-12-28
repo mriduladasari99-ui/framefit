@@ -930,3 +930,12 @@ figure:has(.guides) img {
     font-size: 12px;
   }
 }
+.inside p.bad {
+  color: #a3390c;
+}
+.large {
+  max-width: min(100%, 44vh);
+}
+.large.wide {
+  max-width: 100%;
+}
