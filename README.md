@@ -25,6 +25,7 @@ FrameFit now checks three things independently. Is the subject visible? Does the
 
 - Choose **Replace image** or drop a JPEG or PNG on the editor. The file stays in browser memory. Limits are 20 MB and 50 megapixels. Reloading clears the session.
 - Drag outside the box to draw, inside to move, or from a corner to resize. Use **Protected area** for numeric percentages. Tab to the box and use arrows to move, Alt or Option plus arrows to resize, and Shift for larger increments.
+- Choose **Typeface** to compare Georgia, Inter, Manrope and System Sans. Each change remeasures the headline and updates wrapping, subject clearance, contrast and suggested fixes across all three crops. Inter and Manrope include Latin font data and license notices in the CSS export. Georgia and System Sans use device fonts, so verify the result on your target devices.
 - Edit or clear the headline. Try nine positions, text alignment, weight, size, width, a custom color or a gradient. Editing the headline or style resets individual fixes. **Reset** restores the vase.
 - Suggestions test colors, positions, gradients and smaller type before offering a caption below the photo. **Show full image** adds margins when the subject cannot fit the crop.
 
@@ -46,4 +47,4 @@ npm test
 
 [Geometry tests](geometry.test.mjs) include an independent enumeration of crop positions. [Browser tests](test.mjs) run offline in Chrome with Playwright and axe-core. They cover interaction, uploads, output in separate HTML documents, and responsive layouts. Screenshots are written to test-results/. Automated checks do not establish usability or screen reader compatibility.
 
-The bundled vase image was generated for this project with OpenAI image generation. No personal artwork or user photos are included. See [third-party notices](THIRD_PARTY_NOTICES.txt) for React, React DOM, Scheduler and Manrope.
+The bundled vase image was generated for this project with OpenAI image generation. No personal artwork or user photos are included. See [third-party notices](THIRD_PARTY_NOTICES.txt) for React, React DOM, Scheduler, Inter and Manrope.

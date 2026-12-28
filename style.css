@@ -939,3 +939,16 @@ figure:has(.guides) img {
 .large.wide {
   max-width: 100%;
 }
+.pick.family {
+  grid-column: 1/-1;
+  font-size: 13px;
+  margin: 0;
+  gap: 12px;
+}
+.family select {
+  margin-left: 18px;
+  font-size: 16px;
+  padding: 8px 10px;
+  border-color: #d2d2d7;
+  cursor: pointer;
+}

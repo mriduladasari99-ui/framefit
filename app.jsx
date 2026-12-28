@@ -1,4 +1,4 @@
-import { check, suggest, positions, palette } from "./analysis.mjs";
+import { check, suggest, typefaces, positions, palette } from "./analysis.mjs";
 import React, { useRef, useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { clamp, percent, frames } from "./geometry.mjs";
@@ -227,7 +227,7 @@ ${sel} > img {
 }
 ${sel} > figcaption {
   box-sizing: border-box;
-  font: ${r.weight} ${below ? 6 : r.size}cqw/1.06 Georgia, serif;
+  font: ${r.weight} ${below ? 6 : r.size}cqw/1.06 ${typefaces[r.typeface]};
   letter-spacing: -0.045em;
   text-align: ${r.align};
   overflow-wrap: anywhere;
@@ -302,6 +302,7 @@ function Hero({ r, image }) {
   );
 }
 const defaults = {
+  typeface: "Georgia",
   anchor: 3,
   align: "left",
   width: 32,
@@ -333,6 +334,20 @@ function Typography({ settings: s, edit }) {
           onChange={(e) => edit({ color: e.target.value })}
         />
       </div>
+      <label className="pick family">
+        Typeface
+        <select
+          value={s.typeface}
+          onChange={(e) => edit({ typeface: e.target.value })}
+          style={{ fontFamily: typefaces[s.typeface] }}
+        >
+          {Object.keys(typefaces).map((name) => (
+            <option key={name} style={{ fontFamily: typefaces[name] }}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
       <div className="typePanel">
         <div>
           <strong>Position</strong>
@@ -534,6 +549,9 @@ function Code({ results, title }) {
     [msg, set] = useState("");
   const r = results[index],
     area = useRef();
+  const fontRule =
+    r.title && document.getElementById("font-" + r.typeface)?.textContent;
+  const output = css(r) + (fontRule ? "\n\n" + fontRule : "");
   const html =
     '<figure class="hero-' +
     r.id +
@@ -542,7 +560,7 @@ function Code({ results, title }) {
     "\n</figure>";
   async function copy() {
     try {
-      await navigator.clipboard.writeText(css(r));
+      await navigator.clipboard.writeText(output);
       set("CSS copied");
     } catch {
       area.current.focus();
@@ -572,7 +590,7 @@ function Code({ results, title }) {
         photo.jpg with your image and add alt text.
       </p>
       <pre>{html}</pre>
-      <textarea aria-label="CSS" readOnly ref={area} value={css(r)} />
+      <textarea aria-label="CSS" readOnly ref={area} value={output} />
       <div className="row">
         <span role="status">{msg}</span>
         <button className="primary" onClick={copy}>
@@ -917,4 +935,7 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+// Load bundled fonts before canvas measures the first selected headline.
+Promise.allSettled(
+  ["Inter", "Manrope"].map((name) => document.fonts.load("400 16px " + name)),
+).then(() => createRoot(document.getElementById("root")).render(<App />));

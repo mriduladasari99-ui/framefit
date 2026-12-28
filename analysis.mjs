@@ -1,4 +1,10 @@
 import { compose, percent } from "./geometry.mjs";
+export const typefaces = {
+  Georgia: "Georgia, serif",
+  Inter: "Inter, Arial, sans-serif",
+  Manrope: "Manrope, Arial, sans-serif",
+  "System Sans": "system-ui, sans-serif",
+};
 export const positions = [
   "Top left",
   "Top center",
@@ -40,7 +46,7 @@ function layout(f, o) {
   const font = (o.size * f.w) / 100,
     step = font * 1.06,
     limit = (f.w * o.width) / 100;
-  const face = o.weight + " " + font + "px Georgia,serif";
+  const face = o.weight + " " + font + "px " + typefaces[o.typeface];
   mask.font = face;
   mask.letterSpacing = -0.045 * font + "px";
   const measure = (s) => mask.measureText(s).width;

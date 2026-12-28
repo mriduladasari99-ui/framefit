@@ -24,6 +24,7 @@ try {
       animations: "disabled",
     });
   await page.goto(new URL("./index.html", import.meta.url).href);
+  await $(".score").waitFor();
   await page.evaluate(() => document.fonts.ready);
   await page.addScriptTag({ path: "node_modules/axe-core/axe.min.js" });
   async function audit() {
@@ -51,8 +52,8 @@ try {
   assert.equal(await $(".score").textContent(), "2 of 3 ready");
   await $(".mobile .action").click();
   await snap("choices");
-  console.log(await $("select").innerText());
-  await $("select").selectOption({ label: "Move text below image" });
+  console.log(await $("dialog select").innerText());
+  await $("dialog select").selectOption({ label: "Move text below image" });
   await click("Apply to Mobile");
   assert.equal(await $(".score").textContent(), "3 of 3 ready");
   await click("Export CSS");
@@ -149,6 +150,72 @@ try {
   await $("input[type=text]").fill("");
   assert.equal(await $(".score").innerText(), "3 of 3 ready");
   await click("Reset to example");
+  const family = page.getByRole("combobox", { name: "Typeface" });
+  const fonts = ["Georgia", "Inter", "Manrope", "System Sans"];
+  assert.deepEqual(await family.locator("option").allTextContents(), fonts);
+  const widths = new Set(),
+    wraps = new Set();
+  const metrics = (el) => [
+    getComputedStyle(el).fontFamily,
+    el.textContent,
+    parseFloat(getComputedStyle(el).width) / el.parentElement.clientWidth,
+  ];
+  for (const name of fonts) {
+    await family.selectOption(name);
+    const lines = [];
+    for (const title of [
+      "Fine arts",
+      "New York",
+      "Cells in motion",
+      "Light and shade",
+      "Moon rise",
+      "Ocean life",
+    ]) {
+      await $("input[type=text]").fill(title);
+      lines.push(await $(".desktop figcaption").textContent());
+    }
+    wraps.add(lines.join("|"));
+    await $("input[type=text]").fill("Earthly Forms");
+    const expected = await $(".desktop figcaption").evaluate(metrics);
+    widths.add(expected[2]);
+    assert(expected[0].startsWith(name === "System Sans" ? "system-ui" : name));
+    await click("Export CSS");
+    const code = await $("textarea").inputValue();
+    const bundled = ["Inter", "Manrope"].includes(name);
+    assert.equal(code.includes("@font-face"), bundled);
+    if (bundled) assert(code.includes("SIL OPEN FONT LICENSE"));
+    const exported = await browser.newPage({
+      offline: true,
+      viewport: { width: 1280, height: 800 },
+    });
+    await exported.setContent(
+      "<style>body{margin:0}" +
+        code +
+        "</style>" +
+        (await $("pre").innerText()),
+    );
+    await exported.evaluate(() => document.fonts.ready);
+    if (bundled)
+      assert(
+        await exported.evaluate(
+          (n) =>
+            Array.from(document.fonts).some(
+              (f) => f.family === n && f.status === "loaded",
+            ),
+          name,
+        ),
+      );
+    const actual = await exported.locator("figcaption").evaluate(metrics);
+    assert.deepEqual(actual.slice(0, 2), expected.slice(0, 2));
+    assert(Math.abs(actual[2] - expected[2]) < 0.002);
+    await exported.close();
+    await click("Close");
+  }
+  console.log("Typeface widths", [...widths], "wraps", [...wraps]);
+  assert(widths.size >= 3);
+  assert(wraps.size > 1);
+  await click("Reset to example");
+  assert.equal(await family.inputValue(), "Georgia");
   await $("input[type=file]").setInputFiles({
     name: "broken.png",
     mimeType: "image/png",
@@ -198,37 +265,59 @@ try {
     await page.keyboard.press("Enter");
     await $("summary").click();
   }
-  await fixture("dark");
-  assert.equal(await $(".square .feedback").innerText(), "Low contrast");
-  await $(".square .action").click();
-  assert.equal(await $("select option:checked").innerText(), "White text");
-  await audit();
-  await click("Show original");
-  assert(await button("Apply to Square").isDisabled());
-  await click("Show suggestion");
-  await click("Apply to Square");
-  assert.equal(await $(".square .bad").count(), 0);
-  assert.equal(await $(".desktop .bad").count(), 1);
-  await click("Undo fix");
-  assert.equal(await $(".square .bad").count(), 1);
-  await click("Yellow text");
-  assert.equal(await $(".square .bad").count(), 0);
-  await fixture("light");
-  assert.equal(await $(".square .bad").count(), 1);
-  await click("Dark text");
-  assert.equal(await $(".square .bad").count(), 0);
-  await fixture("band");
-  await $(".square .action").click();
-  assert.match(await $("select option:checked").innerText(), /top left.*white/);
-  await click("Apply to Square");
-  assert.equal(await $(".square .bad").count(), 0);
-  await fixture("mixed");
-  await $(".square .action").click();
-  assert.match(await $("select option:checked").innerText(), /gradient/);
-  await click("Apply to Square");
-  await click("Export CSS");
-  assert.match(await $("textarea").inputValue(), /linear-gradient/);
-  await click("Close");
+  for (const name of fonts) {
+    await click("Reset to example");
+    await family.selectOption(name);
+    await fixture("dark");
+    assert.equal(await $(".square .feedback").innerText(), "Low contrast");
+    await $(".square .action").click();
+    assert.equal(
+      await $("dialog select option:checked").innerText(),
+      "White text",
+    );
+    assert.equal(
+      await $("dialog figcaption").evaluate(
+        (el) => getComputedStyle(el).fontFamily,
+      ),
+      await $(".square figcaption").evaluate(
+        (el) => getComputedStyle(el).fontFamily,
+      ),
+    );
+    await audit();
+    await click("Show original");
+    assert(await button("Apply to Square").isDisabled());
+    await click("Show suggestion");
+    await click("Apply to Square");
+    assert.equal(await $(".square .bad").count(), 0);
+    assert.equal(await $(".desktop .bad").count(), 1);
+    await click("Undo fix");
+    assert.equal(await $(".square .bad").count(), 1);
+    await click("Yellow text");
+    assert.equal(await $(".square .bad").count(), 0);
+    await fixture("light");
+    assert.equal(await $(".square .bad").count(), 1);
+    await click("Dark text");
+    assert.equal(await $(".square .bad").count(), 0);
+    await fixture("band");
+    await $(".square .action").click();
+    assert.match(
+      await $("dialog select option:checked").innerText(),
+      /top left.*white/,
+    );
+    await click("Apply to Square");
+    assert.equal(await $(".square .bad").count(), 0);
+    await fixture("mixed");
+    await $(".square .action").click();
+    assert.match(
+      await $("dialog select option:checked").innerText(),
+      /gradient/,
+    );
+    await click("Apply to Square");
+    await click("Export CSS");
+    assert.match(await $("textarea").inputValue(), /linear-gradient/);
+    await click("Close");
+    console.log(name, "image matrix passed");
+  }
   await click("Bold");
   await click("Top left");
   await $("input[type=color]").fill("#ffddee");

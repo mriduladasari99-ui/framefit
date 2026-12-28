@@ -7,6 +7,7 @@
     "test": "node geometry.test.mjs && node test.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
     "@fontsource-variable/manrope": "^6.0.0",
     "axe-core": "^4.14.1",
     "esbuild": "^0.28.2",
