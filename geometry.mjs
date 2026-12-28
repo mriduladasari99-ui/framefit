@@ -62,3 +62,38 @@ export function solve(image, box, frame, zone = 0.4, placement = "left") {
     fit: placement === "contain" ? "contain" : "cover",
   };
 }
+
+// Try to keep the protected rectangle entirely on one side of the headline.
+export function compose(image, box, f, t, mode) {
+  const base = solve(image, box, f, 0, mode);
+  if (!t || mode) return base;
+  const { w, h } = f,
+    k = Math.max(w / image.w, h / image.h);
+  const X = (a, b) => axis(image.w * k, w, box.x, box.w, a, b);
+  const Y = (a, b) => axis(image.h * k, h, box.y, box.h, a, b);
+  const x = X(0, w),
+    y = Y(0, h);
+  const choices = [
+    [X(t.x + t.w + 0.015 * w, w), y],
+    [X(0, t.x - 0.015 * w), y],
+    [x, Y(t.y + t.h + 0.015 * w, h)],
+    [x, Y(0, t.y - 0.015 * w)],
+  ];
+  const clear = choices.find(([a, b]) => a.valid && b.valid);
+  const [a, b] = clear || [x, y];
+  const left = box.x * image.w * k - a.position * (image.w * k - w),
+    top = box.y * image.h * k - b.position * (image.h * k - h);
+  const overlap =
+    !clear &&
+    left < t.x + t.w + 0.015 * w &&
+    left + box.w * image.w * k > t.x - 0.015 * w &&
+    top < t.y + t.h + 0.015 * w &&
+    top + box.h * image.h * k > t.y - 0.015 * w;
+  return {
+    ...base,
+    below: false,
+    overlap,
+    pos: percent(a.position) + " " + percent(b.position),
+    problem: base.problem || (overlap ? "overlap" : null),
+  };
+}

@@ -800,3 +800,133 @@ figure:has(.guides) img {
     min-width: 35px;
   }
 }
+.guides {
+  z-index: 3;
+}
+.zone {
+  border: 1px dashed #675a51;
+}
+.controls {
+  gap: 12px;
+}
+.controls small,
+.typePanel,
+.controls .range {
+  grid-column: 1/-1;
+}
+.typePanel {
+  display: flex;
+  gap: 20px;
+  align-items: end;
+  font-size: 13px;
+}
+.typeSettings {
+  display: grid;
+  gap: 10px;
+  flex: 1;
+}
+.typeSettings .segments button {
+  min-width: 0;
+  padding: 0 5px;
+}
+.anchors {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: 1px solid #d2d2d7;
+  border-radius: 10px;
+  background: white;
+  margin-top: 4px;
+}
+.anchors button {
+  min-height: 30px;
+  width: 34px;
+}
+.anchors span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #8b8d95;
+}
+.anchors button[aria-pressed="true"] span {
+  background: var(--blue);
+  width: 12px;
+  height: 12px;
+}
+.controls .range {
+  display: grid;
+  grid-template-columns: 74px 1fr 42px;
+}
+.controls output {
+  text-align: right;
+}
+.swatches {
+  gap: 11px;
+  padding-right: 0;
+}
+.swatches input[type="color"] {
+  width: 30px;
+  height: 30px;
+  cursor: pointer;
+  padding: 2px;
+  margin: 0;
+}
+.checks {
+  font-size: 12px;
+  color: #565861;
+  display: flex;
+  gap: 3px 8px;
+  flex-wrap: wrap;
+  margin: 4px 0;
+}
+.checks span + span:before {
+  content: "·";
+  margin-right: 8px;
+}
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.pick select {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+  padding: 10px;
+  border-radius: 8px;
+  background: white;
+  border: 1px solid #bbb;
+  color: inherit;
+}
+.compare {
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.compare button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.feedback {
+  align-items: baseline;
+}
+.feedback svg {
+  flex-shrink: 0;
+  align-self: center;
+}
+@media (max-width: 460px) {
+  .controls .title {
+    grid-column: 1/-1;
+  }
+  .typePanel {
+    gap: 10px;
+  }
+  .anchors button {
+    width: 29px;
+  }
+  .typeSettings .segments button {
+    padding: 0 3px;
+    font-size: 12px;
+  }
+}

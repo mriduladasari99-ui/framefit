@@ -1,6 +1,7 @@
+import { check, suggest, positions, palette } from "./analysis.mjs";
 import React, { useRef, useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { clamp, percent, frames, solve } from "./geometry.mjs";
+import { clamp, percent, frames } from "./geometry.mjs";
 const sample = { src: window.photo, w: 1536, h: 1024, name: "Vermilion.png" };
 const initial = { x: 0.49, y: 0.18, w: 0.38, h: 0.68 };
 const icons = {
@@ -207,7 +208,7 @@ function Editor({ image, box, setBox }) {
 }
 // The same rules are used in the preview and in exported CSS.
 function css(r) {
-  const { id, w, h, fit, pos, below, placement, zone, color } = r;
+  const { id, w, h, fit, pos, below, t, color } = r;
   const sel = ".hero-" + id;
   return `${sel} {
   position: relative;
@@ -226,21 +227,32 @@ ${sel} > img {
 }
 ${sel} > figcaption {
   box-sizing: border-box;
-  font: 400 ${below ? 6 : Math.min(8.6, zone * 21)}cqw/1 Georgia, serif;
+  font: ${r.weight} ${below ? 6 : r.size}cqw/1.06 Georgia, serif;
   letter-spacing: -0.045em;
+  text-align: ${r.align};
   overflow-wrap: anywhere;
-  white-space: pre-line;
+  white-space: ${below ? "normal" : "pre"};
   color: ${below ? "#202020" : color};
   ${
     below
       ? "padding: 4cqw 6cqw;"
       : `position: absolute;
-  ${placement}: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: ${percent(zone)};
-  padding: 0 3cqw 0 5cqw;`
+  z-index: 2;
+  left: ${percent(t.x / w)};
+  top: ${percent(t.y / h)};
+  width: ${percent(t.w / w)};`
   }
+}
+${
+  r.gradient
+    ? `${sel}::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: ${r.gradient};
+}`
+    : ""
 }`;
 }
 function Guides({ r, image }) {
@@ -259,8 +271,13 @@ function Guides({ r, image }) {
     >
       {!r.below && (
         <div
-          className={"zone " + r.placement}
-          style={{ width: percent(r.zone) }}
+          className="zone"
+          style={{
+            width: percent(r.t.w / r.w),
+            height: percent(r.t.h / r.h),
+            left: percent(r.t.x / r.w),
+            top: percent(r.t.y / r.h),
+          }}
         />
       )}
       <div
@@ -275,26 +292,206 @@ function Guides({ r, image }) {
     </div>
   );
 }
-function Hero({ r, image, title, report }) {
-  const ref = useRef(null);
-  React.useLayoutEffect(() => {
-    if (!report) return;
-    const el = ref.current,
-      txt = el.querySelector("figcaption");
-    const measure = () =>
-      report(!r.below && !!txt && txt.offsetHeight > el.clientHeight - 2);
-    measure();
-    const ob = new ResizeObserver(measure);
-    ob.observe(el);
-    if (txt) ob.observe(txt);
-    return () => ob.disconnect();
-  }, [title, r.zone, r.placement, image]);
+function Hero({ r, image }) {
   return (
-    <figure className={"hero-" + r.id} ref={ref}>
+    <figure className={"hero-" + r.id}>
       <img src={image.src} alt="" />
-      {title && <figcaption>{title}</figcaption>}
+      {r.text && <figcaption>{r.text}</figcaption>}
       {r.guides && <Guides {...{ r, image }} />}
     </figure>
+  );
+}
+const defaults = {
+  anchor: 3,
+  align: "left",
+  width: 32,
+  size: 8.5,
+  weight: 400,
+  shade: 0,
+  color: "#2c1b14",
+};
+function Typography({ settings: s, edit }) {
+  return (
+    <>
+      <div className="swatches" role="group" aria-label="Text color">
+        {Object.entries(palette)
+          .slice(0, 3)
+          .map(([name, color]) => (
+            <button
+              key={color}
+              aria-label={name + " text"}
+              aria-pressed={color === s.color}
+              style={{ background: color }}
+              onClick={() => edit({ color })}
+            />
+          ))}
+        <input
+          title="Custom color"
+          aria-label="Custom color"
+          type="color"
+          value={s.color}
+          onChange={(e) => edit({ color: e.target.value })}
+        />
+      </div>
+      <div className="typePanel">
+        <div>
+          <strong>Position</strong>
+          <div className="anchors" role="group" aria-label="Headline position">
+            {positions.map((name, anchor) => (
+              <button
+                key={anchor}
+                title={name}
+                aria-label={name}
+                aria-pressed={anchor === s.anchor}
+                onClick={() => edit({ anchor })}
+              >
+                <span />
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="typeSettings">
+          <div className="segments" role="group" aria-label="Text alignment">
+            {["left", "center", "right"].map((align) => (
+              <button
+                key={align}
+                aria-pressed={s.align === align}
+                onClick={() => edit({ align })}
+              >
+                {align[0].toUpperCase() + align.slice(1)}
+              </button>
+            ))}
+          </div>
+          <div className="segments" role="group" aria-label="Weight">
+            {[400, 700].map((weight) => (
+              <button
+                key={weight}
+                aria-pressed={s.weight === weight}
+                onClick={() => edit({ weight })}
+              >
+                {weight === 400 ? "Regular" : "Bold"}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      {[
+        ["size", "Text size", 4, 12, 0.5],
+        ["width", "Text width", 20, 85, 1],
+        ["shade", "Gradient", 0, 90, 5],
+      ].map(([key, label, min, max, step]) => (
+        <label className="range" key={key}>
+          {label}
+          <input
+            type="range"
+            aria-label={label}
+            min={min}
+            max={max}
+            step={step}
+            value={s[key]}
+            onChange={(e) => edit({ [key]: +e.target.value })}
+          />
+          <output>{s[key]}%</output>
+        </label>
+      ))}
+    </>
+  );
+}
+function Details({ r }) {
+  return (
+    <div className="checks">
+      <span>{r.problem === "crop" ? "Subject cropped" : "Subject fits"}</span>
+      {r.title && (
+        <>
+          <span>
+            {r.below
+              ? "Text below"
+              : r.tall
+                ? "Too tall"
+                : r.overlap
+                  ? "Overlaps"
+                  : "No overlap"}
+          </span>
+          <span>
+            {r.contrast === null
+              ? "Contrast unavailable"
+              : "Contrast ≈ " + r.contrast.toFixed(1) + ":1"}
+          </span>
+        </>
+      )}
+    </div>
+  );
+}
+function Review({ r, image, apply }) {
+  const [idx, set] = useState(0),
+    [last, keep] = useState(0);
+  const list = React.useMemo(
+    () =>
+      r.issue
+        ? suggest(
+            frames.find((f) => f.id === r.id),
+            image,
+            r.box,
+            r.options,
+          )
+        : [],
+    [r, image],
+  );
+  const choice = list[idx];
+  const view = choice ? { ...choice.result, id: "suggested" } : r;
+  return (
+    <>
+      {choice && <style>{css(view)}</style>}
+      {r.issue && (
+        <p className="bad">
+          {r.issue}
+          {r.contrast !== null ? " · " + r.contrast.toFixed(1) + ":1" : ""}
+        </p>
+      )}
+      {list.length > 0 && (
+        <label className="pick">
+          Preview a fix
+          <select value={idx} onChange={(e) => set(+e.target.value)}>
+            <option value="-1">Original</option>
+            {list.map(({ label }, i) => (
+              <option key={label} value={i}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div
+        className="large"
+        style={r.id === "desktop" ? { width: "100%" } : {}}
+      >
+        <Hero r={{ ...view, guides: false }} image={image} />
+      </div>
+      <div role="status">
+        <Details r={view} />
+      </div>
+      <div className="row compare">
+        {list.length > 0 && (
+          <>
+            <button
+              onClick={() => {
+                if (choice) keep(idx);
+                set(choice ? -1 : last);
+              }}
+            >
+              {choice ? "Show original" : "Show suggestion"}
+            </button>
+            <button
+              className="primary"
+              disabled={!choice}
+              onClick={() => apply(choice.patch)}
+            >
+              Apply to {r.name}
+            </button>
+          </>
+        )}
+      </div>
+    </>
   );
 }
 function Modal({ close, children, label }) {
@@ -341,7 +538,7 @@ function Code({ results, title }) {
     '<figure class="hero-' +
     r.id +
     '">\n  <img src="photo.jpg" alt="Describe your image">' +
-    (title ? "\n  <figcaption>" + escape(title) + "</figcaption>" : "") +
+    (title ? "\n  <figcaption>" + escape(r.text) + "</figcaption>" : "") +
     "\n</figure>";
   async function copy() {
     try {
@@ -370,8 +567,9 @@ function Code({ results, title }) {
         ))}
       </div>
       <p>
-        {r.w} × {r.h} reference · {r.issue || "Fits"}. Replace photo.jpg with
-        your image and add alt text.
+        {r.w} × {r.h} reference ·{" "}
+        {r.issue || (r.title ? "All checks pass" : "Crop fits")}. Replace
+        photo.jpg with your image and add alt text.
       </p>
       <pre>{html}</pre>
       <textarea aria-label="CSS" readOnly ref={area} value={css(r)} />
@@ -389,11 +587,8 @@ function App() {
   const [image, setImage] = useState(sample),
     [box, setBox] = useState(initial),
     [headline, setTitle] = useState("Earthly Forms"),
-    [side, align] = useState("left"),
-    [width, size] = useState(40),
-    [color, ink] = useState("#2c1b14"),
+    [settings, change] = useState(defaults),
     [fixes, fix] = useState({}),
-    [overflow, flag] = useState({}),
     [modal, open] = useState(null),
     [error, warn] = useState(""),
     [busy, load] = useState(false),
@@ -401,8 +596,17 @@ function App() {
   const [guides, guide] = useState(false);
   const input = useRef(),
     serial = useRef(0);
-  const title = headline.trim(),
-    zone = title ? width / 100 : 0;
+  const title = headline.trim();
+  useEffect(() => {
+    const im = new Image();
+    im.onload = () =>
+      setImage((old) => (old === sample ? { ...sample, bitmap: im } : old));
+    im.src = sample.src;
+  }, [image === sample]);
+  function edit(patch) {
+    change({ ...settings, ...patch });
+    fix({});
+  }
   function reset() {
     serial.current++;
     load(false);
@@ -410,9 +614,7 @@ function App() {
     setImage(sample);
     setBox(initial);
     setTitle("Earthly Forms");
-    align("left");
-    size(40);
-    ink("#2c1b14");
+    change(defaults);
     fix({});
     warn("");
   }
@@ -442,7 +644,7 @@ function App() {
       const w = im.naturalWidth,
         h = im.naturalHeight;
       if (!w || !h || w * h > 50000000) throw Error();
-      setImage({ src, w, h, name: file.name });
+      setImage({ src, w, h, name: file.name, bitmap: im });
       src = null;
       setBox({ x: 0.3, y: 0.2, w: 0.4, h: 0.6 });
       fix({});
@@ -458,46 +660,40 @@ function App() {
   }
   useEffect(
     () => () => {
-      if (image !== sample) URL.revokeObjectURL(image.src);
+      if (image.src !== sample.src) URL.revokeObjectURL(image.src);
     },
     [image],
   );
-  const results = frames.map((f) => {
-    const chosen = fixes[f.id],
-      r = solve(image, box, f, zone, chosen || side);
-    const issue =
-      r.problem === "crop"
-        ? "Subject cropped"
-        : overflow[f.id] && !r.below
-          ? "Text too tall"
-          : r.problem
-            ? "Text conflict"
-            : "";
-    return { ...f, ...r, issue, chosen, zone, color, box, guides };
-  });
-  const count = results.filter((f) => !f.issue).length;
-  function action(r) {
-    let method = r.problem === "crop" ? "contain" : "below";
-    return r.issue || r.chosen ? (
-      <button
-        className="action"
-        aria-description={r.name}
-        onClick={() => fix({ ...fixes, [r.id]: r.issue ? method : null })}
-      >
-        {r.issue
-          ? method === "contain"
-            ? "Show full image"
-            : "Move text below"
-          : "Restore crop"}{" "}
-        <I n={r.issue ? "arrow" : "reset"} />
-      </button>
-    ) : null;
-  }
+  const results = React.useMemo(
+    () =>
+      frames.map((f) => {
+        const chosen = fixes[f.id],
+          options = { ...settings, title, ...chosen };
+        return { ...check(f, image, box, options), options, chosen, guides };
+      }),
+    [settings, title, image, box, fixes, guides],
+  );
+  const count = results.filter((r) => !r.issue).length;
   const selected = results.find((r) => r.id === modal);
-  const opposite = side === "left" ? "right" : "left";
-  const switchWorks =
-    selected && !solve(image, box, selected, zone, opposite).problem;
-
+  function action(r) {
+    return (
+      <>
+        {r.issue && (
+          <button className="action" onClick={() => open(r.id)}>
+            Review fixes <I n="arrow" />
+          </button>
+        )}
+        {r.chosen && (
+          <button
+            className="action"
+            onClick={() => fix({ ...fixes, [r.id]: null })}
+          >
+            Undo fix <I n="reset" />
+          </button>
+        )}
+      </>
+    );
+  }
   return (
     <>
       <style>{results.map(css).join("\n")}</style>
@@ -597,55 +793,18 @@ function App() {
                 maxLength="110"
                 placeholder="Add a headline"
                 value={headline}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  fix({});
+                }}
               />
             </label>
-            <div className="swatches" role="group" aria-label="Text color">
-              {["#2c1b14", "#ffffff"].map((c, i) => (
-                <button
-                  key={c}
-                  aria-label={i ? "White text" : "Dark text"}
-                  aria-pressed={c === color}
-                  style={{ background: c }}
-                  onClick={() => ink(c)}
-                />
-              ))}
-            </div>
-            <div className="options">
-              <div
-                className="segments"
-                role="group"
-                aria-label="Headline placement"
-              >
-                {["left", "right"].map((k) => (
-                  <button
-                    key={k}
-                    aria-pressed={side === k}
-                    onClick={() => {
-                      if (side !== k) {
-                        align(k);
-                        fix({});
-                      }
-                    }}
-                  >
-                    {k === "left" ? "Left" : "Right"}
-                  </button>
-                ))}
-              </div>
-              <label className="range">
-                Text space
-                <input
-                  aria-label="Text space"
-                  aria-valuetext={width + " percent"}
-                  type="range"
-                  min="25"
-                  max="55"
-                  value={width}
-                  onChange={(e) => size(+e.target.value)}
-                />
-                <output>{width}%</output>
-              </label>
-            </div>
+            <Typography {...{ settings, edit }} />
+            {Object.values(fixes).some(Boolean) && (
+              <small>
+                Editing the headline or style resets individual fixes.
+              </small>
+            )}
           </div>
         </section>
         <section className="previews" aria-label="Responsive previews">
@@ -660,7 +819,7 @@ function App() {
               Guides
             </button>
             <span className="score" role="status">
-              {count} of 3 fit
+              {count} of 3 ready
             </span>
           </div>
           <div className="grid">
@@ -682,29 +841,21 @@ function App() {
                   </button>
                 </div>
                 <div className="preview">
-                  <Hero
-                    {...{ r, image, title }}
-                    report={(value) =>
-                      flag((prev) =>
-                        prev[r.id] === value
-                          ? prev
-                          : { ...prev, [r.id]: value },
-                      )
-                    }
-                  />
+                  <Hero {...{ r, image }} />{" "}
                 </div>
                 <div className={"feedback " + (r.issue ? "bad" : "")}>
                   <I n={r.issue ? "warn" : "check"} />
-                  {r.issue || "Fits"}
+                  {r.issue || (r.title ? "All checks pass" : "Crop fits")}
                 </div>
+                <Details r={r} />
                 {action(r)}
               </article>
             ))}
           </div>
           <p className="note">
-            {guides
-              ? "Blue outlines the protected area. Stripes mark the space reserved for text."
-              : "Fit checks the area you marked against the crop and reserved text space."}
+            {guides && "Blue outlines the subject. Stripes mark the headline. "}
+            Contrast is estimated behind the letters with a 4.5:1 target. Check
+            the final image at its intended size.
           </p>
         </section>
       </main>
@@ -720,27 +871,17 @@ function App() {
           close={() => open(null)}
         >
           {selected ? (
-            <>
-              <div className="large">
-                <Hero r={{ ...selected, guides: true }} {...{ image, title }} />
-              </div>
-              <p>
-                {selected.w} × {selected.h} px ·{" "}
-                {selected.problem === "crop"
-                  ? "The protected area is too large for this crop. Show the full image with margins."
-                  : selected.issue === "Text too tall"
-                    ? "Shorten the headline or move it below the image."
-                    : selected.problem
-                      ? "The protected area needs " +
-                        selected.short +
-                        " px more clearance at this size. " +
-                        (switchWorks
-                          ? "Try the other side or move the headline below."
-                          : "Neither side fits. Move the headline below or reduce the text space.")
-                      : "The protected area fits."}
-              </p>
-              {action(selected)}
-            </>
+            <Review
+              r={selected}
+              image={image}
+              apply={(patch) => {
+                fix({
+                  ...fixes,
+                  [selected.id]: { ...selected.chosen, ...patch },
+                });
+                open(null);
+              }}
+            />
           ) : modal === "code" ? (
             <Code {...{ image, title, results }} />
           ) : (
@@ -754,16 +895,17 @@ function App() {
               </p>
               <h3>2. Check the composition</h3>
               <p>
-                Reserve a strip for your headline. FrameFit shifts each crop to
-                keep your subject clear of the entire strip. Turn on Guides to
-                see the boundaries. A warning means the layout needs attention.
-                Expand a preview for details.
+                Position your headline and adjust its size and width as
+                percentages of frame width. Guides show the headline and
+                protected area. Each crop checks both boundaries and estimates
+                the weakest contrast behind the letters.
               </p>
               <h3>3. Adjust and export</h3>
               <p>
-                Move text below a tight crop or show the full image with
-                margins. Left and Right reset these overrides. Export CSS for
-                each frame. Check text contrast yourself.
+                Review fixes previews changes for one frame. Choose a suggestion
+                and apply it, or undo it later. Editing text or style resets
+                individual fixes. Export CSS includes the matching markup for
+                each frame.
               </p>
               <p>
                 Your image stays in this browser. Reset returns to the vase.
