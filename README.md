@@ -1,32 +1,38 @@
 # FrameFit
 
-Can the subject and the headline both fit? Mark the part of a photograph that matters, then compare desktop, square and mobile layouts.
+[Try FrameFit](https://mriduladasari99-ui.github.io/framefit/) · [See the design changes](../../commits/main/)
 
-![The blue subject boundary clears the striped text zone on desktop and square. In Mobile, the stripes overlap the left handle of the vase.](guides.png)
+Will a photo still work when a wide banner becomes a mobile card? Mark the subject, add a headline and compare three crops. Preview a fix for just the frame that needs it, then export CSS. Photos stay in your browser.
+
+## Why “Fits” changed
+
+In the first prototype a dark headline on a dark photograph could earn a green “Fits” because it cleared the subject. Moving the headline below the image also gave up space that could still work with a different color or position.
+
+FrameFit now checks three things independently. Is the subject visible? Does the headline overlap it? Is there enough contrast where the letters land? The browser tests include a navy background where the first two checks pass and the third fails.
+
+![In Mobile the headline crosses the blue boundary of the vase. Below it, two warnings identify overlap and low contrast.](guides.png)
 
 ## Try the example
 
-Open **index.html** directly in a modern browser. No server or account is required.
+1. Turn on **Guides**. The striped headline area intersects the blue subject boundary on Mobile.
+2. Choose **Review fixes** under Mobile. Compare the smaller headline with **Show original**. In Chrome on macOS, reducing the type from 8.5% to 7.5% of frame width keeps both words beside the vase.
+3. Choose **Apply to Mobile**. Desktop and Square keep their original settings. **Undo fix** reverses the change.
+4. Choose **Export CSS**. Use the matching HTML, preserve its line breaks, and supply the image path and meaningful alt text. Choose the layout for each breakpoint on your site.
 
-1. Turn on **Guides**. The stripes show the space reserved for text. The blue box should stay visible and clear of those stripes.
-2. Expand **Mobile**. At 400 × 500 the protected area needs 285 pixels across. The headline leaves only 240. Shifting the photo alone cannot recover the missing 45 pixels.
-3. Choose **Move text below**. The other two layouts keep their headline over the image. **Restore crop** reverses the change.
-4. Select **Export CSS**, choose a frame, and copy the CSS. Use the matching HTML with your image path and meaningful alt text. The export targets one frame at a time. Your site decides which layout to use at each breakpoint.
-
-![After Move text below, the mobile headline sits under the image. All three frames now preserve the subject.](resolved.png)
+![After Apply to Mobile, both lines sit to the left of the handle. The mobile contrast estimate rises to 8.6:1 and all three frames pass.](resolved.png)
 
 ## Work with your own image
 
 - Choose **Replace image** or drop a JPEG or PNG on the editor. The file stays in browser memory. Limits are 20 MB and 50 megapixels. Reloading clears the session.
 - Drag outside the box to draw, inside to move, or from a corner to resize. Use **Protected area** for numeric percentages. Tab to the box and use arrows to move, Alt or Option plus arrows to resize, and Shift for larger increments.
-- Edit the headline or clear it to check cropping alone. Change the side or text width to explore alternatives. Switching sides clears per-frame overrides. **Show full image** uses margins when the subject itself is too large. **Reset** restores the example.
-- The fit indicator checks the marked rectangle against a full-height text strip and the crop. It also checks the rendered headline height. It does not assess visual quality, detect subjects or guarantee contrast. Check line breaks and contrast in the destination layout.
+- Edit or clear the headline. Try nine positions, text alignment, weight, size, width, a custom color or a gradient. Editing the headline or style resets individual fixes. **Reset** restores the vase.
+- Suggestions test colors, positions, gradients and smaller type before offering a caption below the photo. **Show full image** adds margins when the subject cannot fit the crop.
 
-## Calculation
+## How it works
 
-[geometry.mjs](geometry.mjs) scales the source using cover. For each axis it intersects the crop offsets allowed by the image with those keeping the marked interval inside the available frame. It centers the subject within those bounds where possible. An empty intersection triggers a second check without the text strip. This separates a text conflict from a crop that cannot contain the subject.
+[Geometry](geometry.mjs) finds crop offsets that keep the selected area visible and clear of the measured headline block. [Contrast analysis](analysis.mjs) draws each crop and a separate mask of the letters at 480 pixels wide, then estimates the weakest sampled contrast. A single 4.5:1 target applies across sizes. Small details, font substitutions and differences in rendering can change the result. Review text at its final size. This estimate cannot certify accessibility.
 
-[app.jsx](app.jsx) uses the same CSS generator to render each preview and to produce the exported code. It uses CSS container units for proportional typography. The offline build embeds the photograph, styles, script and font.
+[The editor](app.jsx) shares its CSS generator with the export. The standalone index.html includes the photograph, script, styles and interface font. It also opens offline.
 
 ## Development
 
