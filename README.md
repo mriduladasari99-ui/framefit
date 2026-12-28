@@ -31,7 +31,11 @@ FrameFit now checks three things independently. Is the subject visible? Does the
 
 ## How it works
 
-[Geometry](geometry.mjs) finds crop offsets that keep the selected area visible and clear of the measured headline block. [Contrast analysis](analysis.mjs) draws each crop and a separate mask of the letters at 480 pixels wide, then estimates the weakest sampled contrast. A single 4.5:1 target applies across sizes. Small details, font substitutions and differences in rendering can change the result. Review text at its final size. This estimate cannot certify accessibility.
+[Geometry](geometry.mjs) finds crop offsets that keep the selected area visible and clear of the measured headline block. [Contrast analysis](analysis.mjs) draws each crop and a separate mask of the letters at 480 pixels wide, then estimates the weakest sampled contrast. The target follows [WCAG AA contrast guidance](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) at each frame’s listed width. Regular text at 24 CSS pixels or larger and bold text at 18⅔ CSS pixels or larger use 3:1. Smaller text uses 4.5:1. Comparisons use unrounded values. The display rounds down to one decimal place.
+
+**Low contrast in spots** means fewer than 5% of sampled points behind the letters fell below the target. At 5% or more, the label reads **Low contrast**. This cutoff is a FrameFit reporting choice. Both warnings require review. A small percentage can still obscure a letter.
+
+Small details, font substitutions and differences in rendering can change the result. Review text at its final size. This estimate cannot certify accessibility.
 
 [The editor](app.jsx) shares its CSS generator with the export. The standalone index.html includes the photograph, script, styles and interface font. It also opens offline.
 

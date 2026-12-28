@@ -241,8 +241,18 @@ try {
       const c = document.createElement("canvas");
       c.width = c.height = 800;
       const ctx = c.getContext("2d");
-      ctx.fillStyle = kind === "light" ? "#fafafa" : "#102843";
+      ctx.fillStyle =
+        {
+          light: "#fafafa",
+          mid: "#8b8b8b",
+          weak: "#959595",
+          borderline: "#777777",
+        }[kind] || "#102843";
       ctx.fillRect(0, 0, 800, 800);
+      if (kind === "spot") {
+        ctx.fillStyle = "white";
+        ctx.fillRect(49, 0, 2, 800);
+      }
       if (kind === "mixed" || kind === "band") {
         ctx.fillStyle = "#fffbe5";
         for (let x = 0; x < 800; x += 20)
@@ -261,10 +271,74 @@ try {
     });
     await page.getByText(kind + ".png", { exact: true }).waitFor();
     await $("summary").click();
+    await $(".coords input").last().fill("50");
+    await page.keyboard.press("Enter");
     await $(".coords input").first().fill("52");
     await page.keyboard.press("Enter");
     await $("summary").click();
   }
+  await click("Reset to example");
+  await click("White text");
+  await $("input[type=text]").fill("Earth");
+  const setSize = async (size) =>
+    page.getByRole("slider", { name: "Text size" }).evaluate((el, size) => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      ).set.call(el, size);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    }, size);
+  await fixture("mid");
+  for (const [weight, size, target] of [
+    ["Regular", 6, 3],
+    ["Regular", 5.5, 4.5],
+    ["Bold", 4.5, 4.5],
+    ["Bold", 5, 3],
+    ["Regular", 4, 4.5],
+  ]) {
+    await click(weight);
+    await setSize(size);
+    assert.equal(
+      (await $(".mobile .ratio").innerText()).replaceAll("\u00a0", " "),
+      "Contrast ≈ 3.4:1 · Target " + target + ":1",
+    );
+    assert.equal(await $(".mobile .bad").count(), target === 3 ? 0 : 1);
+    assert.equal(await $(".desktop .bad").count(), 0);
+    assert.equal(await $(".square .bad").count(), 0);
+  }
+  await click("Export CSS");
+  await click("Mobile");
+  assert.match(await $("dialog p").innerText(), /Target\s4\.5:1/);
+  await click("Close");
+  await fixture("borderline");
+  assert.equal(await $(".mobile .bad").count(), 1);
+  await setSize(8.5);
+  await fixture("weak");
+  assert.equal(
+    (await $(".desktop .ratio").innerText()).replaceAll("\u00a0", " "),
+    "Contrast ≈ 2.9:1 · Target 3:1",
+  );
+  assert.equal(
+    await $(".desktop .coverage").innerText(),
+    "100% of samples below target",
+  );
+  await fixture("spot");
+  console.log("Localized check", await $(".square").innerText());
+  assert.equal(
+    await $(".square .feedback").innerText(),
+    "Low contrast in spots",
+  );
+  await snap("spots");
+  await $(".square .action").click();
+  assert.match(await $("dialog p").innerText(), /Target\s3:1/);
+  assert.equal(await $("dialog .coverage").count(), 0);
+  await click("Apply to Square");
+  assert.equal(await $(".square .bad").count(), 0);
+  await click("Undo fix");
+  assert.equal(await $(".square .bad").count(), 1);
+  await $("input[type=text]").fill("");
+  assert.equal(await $(".ratio").count(), 0);
+  console.log("Contrast thresholds, coverage and corrections passed");
   for (const name of fonts) {
     await click("Reset to example");
     await family.selectOption(name);

@@ -952,3 +952,10 @@ figure:has(.guides) img {
   border-color: #d2d2d7;
   cursor: pointer;
 }
+.checks .ratio,
+.checks .coverage {
+  flex-basis: 100%;
+}
+.checks .coverage {
+  color: #92390f;
+}

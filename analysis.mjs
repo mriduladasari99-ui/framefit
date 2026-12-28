@@ -126,15 +126,17 @@ function sample(r, image) {
   const read = (ctx) => ctx.getImageData(0, 0, 480, ctx.canvas.height).data;
   const pixels = read(photo),
     letters = read(mask);
-  let min = Infinity;
+  let min = Infinity,
+    total = 0,
+    weak = 0;
   for (let i = 0; i < pixels.length; i += 4)
     if (letters[i + 3] > 32) {
-      min = Math.min(
-        min,
-        ratio(ink, light(pixels[i], pixels[i + 1], pixels[i + 2])),
-      );
+      const value = ratio(ink, light(pixels[i], pixels[i + 1], pixels[i + 2]));
+      total++;
+      if (value < r.target) weak++;
+      min = Math.min(min, value);
     }
-  return Number.isFinite(min) ? Math.floor(min * 10) / 10 : null;
+  return total ? { min, fraction: weak / total } : null;
 }
 export function check(f, image, box, o) {
   const t = layout(f, o);
@@ -147,11 +149,18 @@ export function check(f, image, box, o) {
   };
   r.text = r.below ? o.title : t.lines.join("\n");
   r.tall = !r.below && t.h > f.h * 0.88;
-  r.contrast = !o.title
+  // Evaluate at the named frame width, independent of the editor's zoom.
+  r.fontPx = r.below ? f.w * 0.06 : t.font;
+  r.target = r.fontPx >= (o.weight >= 700 ? (14 * 96) / 72 : 24) ? 3 : 4.5;
+  const stats = !o.title
     ? null
     : r.below
-      ? Math.floor(ratio(luminance("#202020"), luminance("#f2efe9")) * 10) / 10
+      ? { min: ratio(luminance("#202020"), luminance("#f2efe9")), fraction: 0 }
       : sample(r, image);
+  r.contrast = stats?.min ?? null;
+  r.weak = stats?.fraction ?? 0;
+  // This distinction only changes the explanation. Even one weak sample warrants review.
+  r.localized = r.weak > 0 && r.weak < 0.05;
   r.issue = [
     r.problem === "crop" && "Subject cropped",
     r.overlap && "Text overlaps subject",
@@ -160,7 +169,9 @@ export function check(f, image, box, o) {
       !r.tall &&
       (r.contrast === null
         ? "Contrast unavailable"
-        : r.contrast < 4.5 && "Low contrast"),
+        : r.localized
+          ? "Low contrast in spots"
+          : r.weak > 0 && "Low contrast"),
   ]
     .filter(Boolean)
     .join(" · ");

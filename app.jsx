@@ -412,6 +412,11 @@ function Typography({ settings: s, edit }) {
     </>
   );
 }
+function contrastLabel(r) {
+  if (r.contrast === null) return "Contrast unavailable";
+  const estimate = (Math.floor(r.contrast * 10) / 10).toFixed(1);
+  return "Contrast ≈ " + estimate + ":1 · Target\u00a0" + r.target + ":1";
+}
 function Details({ r }) {
   return (
     <div className="checks">
@@ -427,11 +432,17 @@ function Details({ r }) {
                   ? "Overlaps"
                   : "No overlap"}
           </span>
-          <span>
-            {r.contrast === null
-              ? "Contrast unavailable"
-              : "Contrast ≈ " + r.contrast.toFixed(1) + ":1"}
-          </span>
+          <div className="ratio">{contrastLabel(r)}</div>
+          {r.weak > 0 && (
+            <div className="coverage">
+              {r.weak < 0.01
+                ? "<1"
+                : r.weak === 1
+                  ? 100
+                  : Math.floor(r.weak * 100)}
+              % of samples below target
+            </div>
+          )}
         </>
       )}
     </div>
@@ -460,7 +471,7 @@ function Review({ r, image, apply }) {
       {r.issue && (
         <p className="bad">
           Original · {r.issue}
-          {r.contrast !== null ? " · " + r.contrast.toFixed(1) + ":1" : ""}
+          {r.contrast !== null ? " · " + contrastLabel(r) : ""}
         </p>
       )}
       {list.length > 0 && (
@@ -586,8 +597,9 @@ function Code({ results, title }) {
       </div>
       <p>
         {r.w} × {r.h} reference ·{" "}
-        {r.issue || (r.title ? "All checks pass" : "Crop fits")}. Replace
-        photo.jpg with your image and add alt text.
+        {r.issue || (r.title ? "All checks pass" : "Crop fits")}.{" "}
+        {r.title && contrastLabel(r)}
+        {r.title && "."} Replace photo.jpg with your image and add alt text.
       </p>
       <pre>{html}</pre>
       <textarea aria-label="CSS" readOnly ref={area} value={output} />
@@ -872,8 +884,9 @@ function App() {
           </div>
           <p className="note">
             {guides && "Blue outlines the subject. Stripes mark the headline. "}
-            Contrast is estimated behind the letters with a 4.5:1 target. Check
-            the final image at its intended size.
+            Contrast uses the weakest sample behind the letters. At each frame’s
+            listed width, large text needs 3:1 and smaller text needs 4.5:1.
+            Check again at the final display size.
           </p>
         </section>
       </main>
@@ -916,7 +929,10 @@ function App() {
                 Position your headline and adjust its size and width as
                 percentages of frame width. Guides show the headline and
                 protected area. Each crop checks both boundaries and estimates
-                the weakest contrast behind the letters.
+                the weakest contrast behind the letters. The target is 3:1 at 24
+                px regular or 18⅔ px bold and above, otherwise 4.5:1. “Low
+                contrast in spots” means fewer than 5% of samples fell short.
+                Review those areas even if most letters look clear.
               </p>
               <h3>3. Adjust and export</h3>
               <p>
